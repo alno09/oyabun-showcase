@@ -5,8 +5,6 @@ import Showcase from "./Section/Showcase"
 function App() {
   return (
     <>
-      <Navbar />
-      <Hero />
       <Showcase />
     </>
   )

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Printer, Scan, MonitorDot } from 'lucide-react';
 
 const Showcase = () => {
@@ -55,15 +55,15 @@ const Showcase = () => {
     setIsDragging(true);
   };
 
-  const handleMouseMove = (e) => {
+  const handleMouseMove = useCallback((e) => {
     if (!isDragging) return;
     setReceiptPos({
       x: e.clientX - dragOffset.x,
       y: e.clientY - dragOffset.y
     });
-  };
+  }, [dragOffset, isDragging]);
 
-  const handleMouseUp = (e) => {
+  const handleMouseUp = useCallback((e) => {
     if (!isDragging) return;
     setIsDragging(false);
     
@@ -85,7 +85,7 @@ const Showcase = () => {
         setReceiptPos({ x: 0, y: 0 });
       }
     }
-  };
+  }, [isDragging]);
 
   useEffect(() => {
     if (isDragging) {
@@ -96,7 +96,7 @@ const Showcase = () => {
         window.removeEventListener('mouseup', handleMouseUp);
       };
     }
-  }, [isDragging, dragOffset]);
+  }, [handleMouseMove, handleMouseUp, isDragging]);
 
   const handleCupPlace = () => {
     if (dispenserState !== 'waiting_cup') return;
@@ -127,6 +127,52 @@ const Showcase = () => {
       setCupFading(false);
       setBlinkCup(false);
     }, 500);
+  };
+
+  const hasReachedDispenser = dispenserState !== 'idle';
+  const flowSteps = [
+    {
+      label: 'Order',
+      icon: '📱',
+      isActive: kioskState === 'menu' || kioskState === 'checkout',
+      isDone: kioskState === 'payment' || kioskState === 'complete' || hasReachedDispenser
+    },
+    {
+      label: 'Payment',
+      icon: '💳',
+      isActive: kioskState === 'payment',
+      isDone: kioskState === 'complete' || hasReachedDispenser
+    },
+    {
+      label: 'Print',
+      icon: '🖨️',
+      isActive: isPrinting,
+      isDone: receiptPrinted || hasReachedDispenser
+    },
+    {
+      label: 'Scan',
+      icon: '📷',
+      isActive: dispenserState === 'scanning',
+      isDone: ['waiting_cup', 'dispensing', 'complete'].includes(dispenserState)
+    },
+    {
+      label: 'Dispense',
+      icon: '🥤',
+      isActive: dispenserState === 'waiting_cup' || dispenserState === 'dispensing',
+      isDone: dispenserState === 'complete'
+    },
+    {
+      label: 'Complete',
+      icon: '✅',
+      isActive: dispenserState === 'complete',
+      isDone: false
+    }
+  ];
+
+  const getFlowStepClass = (step) => {
+    if (step.isDone) return 'text-green-400';
+    if (step.isActive) return 'text-purple-300';
+    return 'text-slate-500';
   };
 
   return (
@@ -420,32 +466,27 @@ const Showcase = () => {
         {/* Flow Indicator */}
         <div className="mt-8 bg-slate-800/50 backdrop-blur rounded-2xl p-6 max-w-4xl mx-auto">
           <h3 className="text-white text-xl font-bold mb-4 text-center">Order Flow Status</h3>
-          <div className="flex justify-between items-center">
-            <div className={`text-center ${kioskState !== 'home' ? 'text-green-400' : 'text-slate-500'}`}>
-              <div className="text-3xl mb-2">📱</div>
-              <p className="text-sm">Order</p>
-            </div>
-            <div className="h-1 flex-1 bg-slate-700 mx-2">
-              <div className={`h-full bg-purple-500 transition-all ${kioskState !== 'home' ? 'w-full' : 'w-0'}`}></div>
-            </div>
-            <div className={`text-center ${receiptPrinted ? 'text-green-400' : 'text-slate-500'}`}>
-              <div className="text-3xl mb-2">🖨️</div>
-              <p className="text-sm">Print</p>
-            </div>
-            <div className="h-1 flex-1 bg-slate-700 mx-2">
-              <div className={`h-full bg-purple-500 transition-all ${receiptPrinted ? 'w-full' : 'w-0'}`}></div>
-            </div>
-            <div className={`text-center ${dispenserState === 'scanning' ? 'text-green-400' : 'text-slate-500'}`}>
-              <div className="text-3xl mb-2">📷</div>
-              <p className="text-sm">Scan</p>
-            </div>
-            <div className="h-1 flex-1 bg-slate-700 mx-2">
-              <div className={`h-full bg-purple-500 transition-all ${dispenserState === 'dispensing' || dispenserState === 'complete' ? 'w-full' : 'w-0'}`}></div>
-            </div>
-            <div className={`text-center ${dispenserState === 'complete' ? 'text-green-400' : 'text-slate-500'}`}>
-              <div className="text-3xl mb-2">✅</div>
-              <p className="text-sm">Complete</p>
-            </div>
+          <div className="flex items-center overflow-x-auto pb-2">
+            {flowSteps.map((step, index) => (
+              <React.Fragment key={step.label}>
+                <div className={`min-w-20 text-center transition-colors ${getFlowStepClass(step)}`}>
+                  <div className={`text-3xl mb-2 ${step.isActive ? 'animate-pulse' : ''}`}>{step.icon}</div>
+                  <p className="text-sm whitespace-nowrap">{step.label}</p>
+                </div>
+
+                {index < flowSteps.length - 1 && (
+                  <div className="h-1 min-w-10 flex-1 bg-slate-700 mx-2 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-500 ${
+                        flowSteps[index + 1].isActive || flowSteps[index + 1].isDone
+                          ? 'w-full bg-purple-500'
+                          : 'w-0 bg-purple-500'
+                      }`}
+                    ></div>
+                  </div>
+                )}
+              </React.Fragment>
+            ))}
           </div>
         </div>
       </div>
